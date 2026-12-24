@@ -1,0 +1,212 @@
+{
+  "data_source": "SYNTHETIC",
+  "real_data_metrics_run": false,
+  "horizon": 4,
+  "n_origins": 3,
+  "summary": [
+    {
+      "method": "deepar_fixed",
+      "wape": 0.20287356125122083,
+      "pinball_loss": 1.7347222222222218,
+      "total_inventory_cost": 1581.32,
+      "holding_cost": 244.4,
+      "stockout_cost": 27.0,
+      "purchase_cost": 1277.3333333333333,
+      "spoilage_cost": 32.586666666666666
+    },
+    {
+      "method": "deepar_leaky",
+      "wape": 0.1944152073806329,
+      "pinball_loss": 1.6618055555555555,
+      "total_inventory_cost": 1466.7366666666667,
+      "holding_cost": 205.14999999999998,
+      "stockout_cost": 126.90000000000002,
+      "purchase_cost": 1107.3333333333333,
+      "spoilage_cost": 27.353333333333335
+    },
+    {
+      "method": "moving_average",
+      "wape": 0.1892542309596831,
+      "pinball_loss": 1.2960763888888887,
+      "total_inventory_cost": 1492.8100000000002,
+      "holding_cost": 228.94999999999996,
+      "stockout_cost": 18.0,
+      "purchase_cost": 1215.3333333333333,
+      "spoilage_cost": 30.52666666666666
+    },
+    {
+      "method": "seasonal_naive",
+      "wape": 0.20991092251065657,
+      "pinball_loss": 1.4695833333333332,
+      "total_inventory_cost": 1431.3933333333334,
+      "holding_cost": 217.69999999999996,
+      "stockout_cost": 18.0,
+      "purchase_cost": 1166.6666666666667,
+      "spoilage_cost": 29.02666666666667
+    }
+  ],
+  "folds": [
+    {
+      "wape": 0.2826747720364742,
+      "pinball_loss": 1.7591666666666665,
+      "purchase_cost": 1314.0,
+      "holding_cost": 322.04999999999995,
+      "spoilage_cost": 42.940000000000005,
+      "stockout_cost": 0.0,
+      "lost_units": 0.0,
+      "total_inventory_cost": 1678.99,
+      "method": "seasonal_naive",
+      "origin_date": "2023-06-26",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.2765957446808511,
+      "pinball_loss": 1.8619791666666667,
+      "purchase_cost": 1322.0,
+      "holding_cost": 322.65,
+      "spoilage_cost": 43.019999999999996,
+      "stockout_cost": 0.0,
+      "lost_units": 0.0,
+      "total_inventory_cost": 1687.67,
+      "method": "moving_average",
+      "origin_date": "2023-06-26",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.18489583333333334,
+      "pinball_loss": 1.3929166666666666,
+      "purchase_cost": 1092.0,
+      "holding_cost": 128.85000000000002,
+      "spoilage_cost": 17.18,
+      "stockout_cost": 54.0,
+      "lost_units": 4.0,
+      "total_inventory_cost": 1292.03,
+      "method": "seasonal_naive",
+      "origin_date": "2023-12-18",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.12630208333333334,
+      "pinball_loss": 0.8785416666666666,
+      "purchase_cost": 1092.0,
+      "holding_cost": 132.89999999999998,
+      "spoilage_cost": 17.72,
+      "stockout_cost": 54.0,
+      "lost_units": 4.0,
+      "total_inventory_cost": 1296.6200000000001,
+      "method": "moving_average",
+      "origin_date": "2023-12-18",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.16216216216216217,
+      "pinball_loss": 1.2566666666666666,
+      "purchase_cost": 1094.0,
+      "holding_cost": 202.2,
+      "spoilage_cost": 26.960000000000004,
+      "stockout_cost": 0.0,
+      "lost_units": 0.0,
+      "total_inventory_cost": 1323.16,
+      "method": "seasonal_naive",
+      "origin_date": "2024-06-10",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.16486486486486487,
+      "pinball_loss": 1.147708333333333,
+      "purchase_cost": 1232.0,
+      "holding_cost": 231.29999999999998,
+      "spoilage_cost": 30.839999999999993,
+      "stockout_cost": 0.0,
+      "lost_units": 0.0,
+      "total_inventory_cost": 1494.1399999999999,
+      "method": "moving_average",
+      "origin_date": "2024-06-10",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.1762917933130699,
+      "pinball_loss": 1.5958333333333332,
+      "purchase_cost": 1180.0,
+      "holding_cost": 275.54999999999995,
+      "spoilage_cost": 36.74,
+      "stockout_cost": 0.0,
+      "lost_units": 0.0,
+      "total_inventory_cost": 1492.29,
+      "method": "deepar_leaky",
+      "origin_date": "2023-06-26",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.24479166666666666,
+      "pinball_loss": 1.8312499999999998,
+      "purchase_cost": 810.0,
+      "holding_cost": 72.0,
+      "spoilage_cost": 9.6,
+      "stockout_cost": 380.70000000000005,
+      "lost_units": 30.0,
+      "total_inventory_cost": 1272.3000000000002,
+      "method": "deepar_leaky",
+      "origin_date": "2023-12-18",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.16216216216216217,
+      "pinball_loss": 1.5583333333333333,
+      "purchase_cost": 1332.0,
+      "holding_cost": 267.9,
+      "spoilage_cost": 35.72,
+      "stockout_cost": 0.0,
+      "lost_units": 0.0,
+      "total_inventory_cost": 1635.6200000000001,
+      "method": "deepar_leaky",
+      "origin_date": "2024-06-10",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.3161094224924012,
+      "pinball_loss": 2.239583333333333,
+      "purchase_cost": 1598.0,
+      "holding_cost": 409.34999999999997,
+      "spoilage_cost": 54.580000000000005,
+      "stockout_cost": 0.0,
+      "lost_units": 0.0,
+      "total_inventory_cost": 2061.93,
+      "method": "deepar_fixed",
+      "origin_date": "2023-06-26",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.19791666666666666,
+      "pinball_loss": 1.6270833333333332,
+      "purchase_cost": 974.0,
+      "holding_cost": 93.45,
+      "spoilage_cost": 12.460000000000003,
+      "stockout_cost": 81.0,
+      "lost_units": 6.0,
+      "total_inventory_cost": 1160.91,
+      "method": "deepar_fixed",
+      "origin_date": "2023-12-18",
+      "n_rows": 16
+    },
+    {
+      "wape": 0.0945945945945946,
+      "pinball_loss": 1.3374999999999997,
+      "purchase_cost": 1260.0,
+      "holding_cost": 230.40000000000003,
+      "spoilage_cost": 30.72,
+      "stockout_cost": 0.0,
+      "lost_units": 0.0,
+      "total_inventory_cost": 1521.1200000000001,
+      "method": "deepar_fixed",
+      "origin_date": "2024-06-10",
+      "n_rows": 16
+    }
+  ],
+  "notes": [
+    "WAPE and pinball loss are forecast-accuracy metrics.",
+    "total_inventory_cost is realized cost after planning with the repository MILP.",
+    "deepar_leaky uses the previous feat_dynamic_real list, including sales lags and stockout_flag on the horizon.",
+    "deepar_fixed uses only covariates known at the forecast origin."
+  ]
+}

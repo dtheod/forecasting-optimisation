@@ -45,20 +45,61 @@ def build_listdataset(df, target_col, timestamp_col, item_id_col,
 
     return ListDataset(data_list, freq=freq)
 
+# GluonTS `feat_dynamic_real` is a *known future* covariate: values covering
+# the forecast horizon are consumed at prediction time. DeepAR in GluonTS
+# 0.16 does not expose `past_feat_dynamic_real`, so past-only signals must
+# stay out of this list. Historical sales remain available through the
+# target context window and DeepAR's internal lags.
+KNOWN_FUTURE_DYNAMIC_COLS = [
+    "sell_price",
+    "promo_flag",
+    "price_multiplier",
+    "holiday_flag",
+    "month_sin",
+    "month_cos",
+    "woy_sin",
+    "woy_cos",
+]
+
+# Observed outcomes or sales-derived features. Safe as historical context,
+# leaky if supplied on the forecast horizon as known-future covariates.
+PAST_ONLY_DYNAMIC_COLS = [
+    "stockout_flag",
+    "temp_index",
+    "units_sold_lag_1",
+    "units_sold_lag_4",
+    "units_sold_lag_12",
+    "units_sold_window_4_mean",
+    "units_sold_window_4_std",
+    "units_sold_window_12_mean",
+    "units_sold_window_12_std",
+]
+
+# Original leaky configuration, retained only for before/after comparison.
+LEAKY_DYNAMIC_COLS = [
+    "sell_price", "promo_flag", "price_multiplier",
+    "stockout_flag", "holiday_flag", "temp_index",
+    "month_sin", "month_cos", "woy_sin", "woy_cos",
+    "units_sold_lag_1", "units_sold_lag_4", "units_sold_lag_12",
+    "units_sold_window_4_mean", "units_sold_window_4_std",
+    "units_sold_window_12_mean", "units_sold_window_12_std",
+]
+
+
 @task
-def get_feature_configuration(df):
+def get_feature_configuration(df, include_leaky_future_covariates=False):
     """
     Extracts feature columns and cardinality from dataframe.
+
+    By default only covariates that can be known at the forecast origin
+    (planned price/promo and calendar fields) are returned as
+    ``feat_dynamic_real``. Pass ``include_leaky_future_covariates=True``
+    solely to reproduce the previous leaky evaluation.
     """
-    feat_dynamic_real_cols = [
-        "sell_price", "promo_flag", "price_multiplier",
-        "stockout_flag", "holiday_flag", "temp_index",
-        "month_sin", "month_cos", "woy_sin", "woy_cos",
-        "units_sold_lag_1", "units_sold_lag_4", "units_sold_lag_12",
-        "units_sold_window_4_mean", "units_sold_window_4_std",
-        "units_sold_window_12_mean", "units_sold_window_12_std"
-    ]
-    feat_dynamic_real_cols = [c for c in feat_dynamic_real_cols if c in df.columns]
+    candidate_cols = (
+        LEAKY_DYNAMIC_COLS if include_leaky_future_covariates else KNOWN_FUTURE_DYNAMIC_COLS
+    )
+    feat_dynamic_real_cols = [c for c in candidate_cols if c in df.columns]
 
     feat_static_cat_cols = []
     cardinality = None
@@ -68,12 +109,15 @@ def get_feature_configuration(df):
         # But we need cardinality from the data.
         
         # Check if numeric
-        if pd.api.types.is_numeric_dtype(df["supplier_id"]):
+        supplier_series = df["supplier_id"]
+        if str(supplier_series.dtype) == "category":
+            supplier_series = supplier_series.astype(str)
+        supplier_numeric = pd.to_numeric(supplier_series, errors="coerce")
+        if supplier_numeric.notna().any():
              feat_static_cat_cols = ["supplier_id"]
-             cardinality = [int(df["supplier_id"].max() + 1)] # Use max+1 or nunique if dense
-             # In train_model_forecasting we used nunique() but max+1 is safer for embeddings if IDs are indices
-             # Original code: cardinality = [int(df["supplier_id"].nunique())]
-             cardinality = [int(df["supplier_id"].nunique())]
+             # Embedding tables are indexed by the raw ID, so cardinality must
+             # be max+1 rather than the number of distinct suppliers.
+             cardinality = [int(supplier_numeric.max()) + 1]
     
     feat_static_real_cols = ["lead_time_weeks", "moq", "unit_cost", "spoilage_rate_per_week", "max_weekly_supply_units"]
     feat_static_real_cols = [c for c in feat_static_real_cols if c in df.columns]
@@ -82,7 +126,7 @@ def get_feature_configuration(df):
     return feat_dynamic_real_cols, feat_static_cat_cols, feat_static_real_cols, cardinality
 
 @task
-def create_gluonts_dataset_from_df(df, freq="W-MON"):
+def create_gluonts_dataset_from_df(df, freq="W-MON", include_leaky_future_covariates=False):
     """
     Creates a GluonTS ListDataset from dataframe for tuning/evaluation,
     ensuring consistent preprocessing.
@@ -90,11 +134,15 @@ def create_gluonts_dataset_from_df(df, freq="W-MON"):
     df = df.copy() # Safe copy
     
     if "supplier_id" in df.columns:
+        if str(df["supplier_id"].dtype) == "category":
+            df["supplier_id"] = df["supplier_id"].astype(str)
         df["supplier_id"] = pd.to_numeric(df["supplier_id"], errors="coerce").fillna(0).astype(int)
         df.loc[df["supplier_id"] < 0, "supplier_id"] = 0
 
     (feat_dynamic_real_cols, feat_static_cat_cols, 
-     feat_static_real_cols, cardinality) = get_feature_configuration(df)
+     feat_static_real_cols, cardinality) = get_feature_configuration(
+        df, include_leaky_future_covariates=include_leaky_future_covariates
+    )
      
     target_col = "units_sold"
     timestamp_col = "date"
@@ -108,10 +156,21 @@ def create_gluonts_dataset_from_df(df, freq="W-MON"):
 
 
 @task
-def train_model_forecasting(df: pd.DataFrame, config, model_dir="models/gluonts_model"):
+def train_model_forecasting(
+    df: pd.DataFrame,
+    config,
+    model_dir="models/gluonts_model",
+    include_leaky_future_covariates=False,
+):
     prediction_length = config.model.horizon
 
     df["date"] = pd.to_datetime(df["date"])
+    df = df.copy()
+    if "supplier_id" in df.columns:
+        if str(df["supplier_id"].dtype) == "category":
+            df["supplier_id"] = df["supplier_id"].astype(str)
+        df["supplier_id"] = pd.to_numeric(df["supplier_id"], errors="coerce").fillna(0).astype(int)
+        df.loc[df["supplier_id"] < 0, "supplier_id"] = 0
 
     #Define the columns needed for GluonTS
     target_col = "units_sold"
@@ -120,7 +179,9 @@ def train_model_forecasting(df: pd.DataFrame, config, model_dir="models/gluonts_
     freq = "W-MON"
 
     (feat_dynamic_real_cols, feat_static_cat_cols, 
-     feat_static_real_cols, cardinality) = get_feature_configuration(df)
+     feat_static_real_cols, cardinality) = get_feature_configuration(
+        df, include_leaky_future_covariates=include_leaky_future_covariates
+    )
 
     # ---- Proper train/test split: hold out last horizon per series
     def truncate_last_h(g):

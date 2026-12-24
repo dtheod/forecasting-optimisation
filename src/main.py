@@ -15,6 +15,7 @@ from prefect import flow
 from datetime import datetime
 from typing import Tuple, Dict
 import pandas as pd
+from pathlib import Path
 from evaluation import visualize_forecasts
 from optimization import InventoryOptimizer
 
@@ -39,6 +40,7 @@ def training_evaluation_pipeline(config: DictConfig) -> Tuple[pd.DataFrame, Dict
     print("\n[MAIN] Starting Data Processing...")
     processed_data = process_data(sales_history, calendar, stores, skus, suppliers, prices_promos)
     
+    Path(config.data.processed.path).parent.mkdir(parents=True, exist_ok=True)
     processed_data.to_csv(config.data.processed.path, index=False)
     
     print("\n[MAIN] Starting Feature Engineering...")
@@ -46,37 +48,38 @@ def training_evaluation_pipeline(config: DictConfig) -> Tuple[pd.DataFrame, Dict
 
     features = prepare_data_for_training(processed_data)
 
-    # features.to_csv(config.data.features.path, index=False)
+    Path(config.data.features.path).parent.mkdir(parents=True, exist_ok=True)
+    features.to_csv(config.data.features.path, index=False)
  
-    # # 2. Hyperparameter Tuning (Optional)
-    # if config.tuning.get("enabled", False):
-    #     print("\n[MAIN] Starting Hyperparameter Tuning...")
-    #     dataset = create_gluonts_dataset_from_df(features)
+    # 2. Hyperparameter Tuning (Optional)
+    if config.tuning.get("enabled", False):
+        print("\n[MAIN] Starting Hyperparameter Tuning...")
+        dataset = create_gluonts_dataset_from_df(features)
         
-    #     best_params = run_tuning(
-    #         dataset, 
-    #         prediction_length=config.model.horizon, 
-    #         freq="W-MON", 
-    #         n_trials=config.tuning.n_trials
-    #     )
+        best_params = run_tuning(
+            dataset, 
+            prediction_length=config.model.horizon, 
+            freq="W-MON", 
+            n_trials=config.tuning.n_trials
+        )
         
-    #     print(f"\n[MAIN] Tuning Complete. Best Params: {best_params}")
+        print(f"\n[MAIN] Tuning Complete. Best Params: {best_params}")
         
-    #     # Override config with best params
-    #     config.model.context_length = best_params.get("context_length", config.model.context_length)
-    #     config.model.num_layers = best_params.get("num_layers", config.model.num_layers)
-    #     config.model.hidden_size = best_params.get("hidden_size", config.model.hidden_size)
-    #     config.model.epochs = config.model.epochs
-    #     config.model.dropout = best_params.get("dropout_rate", config.model.get("dropout", 0.1))
+        # Override config with best params
+        config.model.context_length = best_params.get("context_length", config.model.context_length)
+        config.model.num_layers = best_params.get("num_layers", config.model.num_layers)
+        config.model.hidden_size = best_params.get("hidden_size", config.model.hidden_size)
+        config.model.epochs = config.model.epochs
+        config.model.dropout = best_params.get("dropout_rate", config.model.get("dropout", 0.1))
 
-    # # 3. Train Model
-    # print("\n[MAIN] Starting Model Training...")
-    # predictions = train_model_forecasting(df = features,
-    #                                       config = config,
-    #                                       model_dir = config.model.dir)
+    # 3. Train Model
+    print("\n[MAIN] Starting Model Training...")
+    predictions = train_model_forecasting(df = features,
+                                          config = config,
+                                          model_dir = config.model.dir)
 
-    # # 3. Visualize and Export Forecasts
-    # visualize_forecasts(features, config, num_samples=100)
+    # 3. Visualize and Export Forecasts
+    visualize_forecasts(features, config, num_samples=100)
     
     # 4. Inventory Optimization
     if config.get("optimization", {}).get("enabled", True): # Enable by default for now
@@ -101,7 +104,7 @@ def training_evaluation_pipeline(config: DictConfig) -> Tuple[pd.DataFrame, Dict
             import traceback
             traceback.print_exc()
 
-    return None #predictions
+    return predictions
 
 
 @hydra.main(config_path="../config", config_name="main", version_base="1.2")

@@ -212,3 +212,28 @@ uv run pdoc src --http localhost:8080  # live server
 ```bash
 uv run pytest
 ```
+
+---
+
+## Inventory-aware evaluation
+
+Forecast evaluation follows the inventory-aware benchmarking principles in [Alsaif, 2026](https://www.frontiersin.org/journals/artificial-intelligence/articles/10.3389/frai.2026.1936360/full):
+
+- Only covariates known at the forecast origin are passed to DeepAR as `feat_dynamic_real`.
+- Models are scored on a rolling-origin backtest with WAPE and pinball loss.
+- The same forecasts are planned with the repository MILP, then replayed against actual demand using the existing purchase, holding, spoilage, and stockout cost terms.
+- Seasonal-naive and moving-average baselines are reported next to DeepAR.
+
+GluonTS treats `feat_dynamic_real` as known over the forecast horizon. Sales lags, rolling sales windows, `stockout_flag`, and `temp_index` are past-only: using them on weeks 2–4 of a 4-week horizon leaks outcomes that would not be available at the origin. DeepAR still sees historical sales through its target context window.
+
+### Reproduce the comparison
+
+```bash
+# Uses real data/ files when present; otherwise a labeled synthetic panel.
+uv run python src/run_comparison.py
+
+# Baselines and inventory scoring only
+uv run python src/run_comparison.py --skip-deepar
+```
+
+Results are written to `outputs/comparison_results.json`. If `data/` is empty, the script states that metrics are synthetic and does not invent real-data numbers.

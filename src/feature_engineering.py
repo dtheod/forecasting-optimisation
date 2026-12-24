@@ -93,10 +93,14 @@ def prepare_data_for_training(processed_data: pd.DataFrame) -> pd.DataFrame:
     )
     
     # Window Features: Rolling Mean/Std for 4 and 12 weeks
+    # periods=1 shifts the window so each row uses only *past* sales.
+    # These remain past-only features: they must not be treated as known
+    # future covariates over a multi-step forecast horizon.
     window_transformer = WindowFeatures(
         variables=["units_sold"],
         window=[4, 12],
         functions=["mean", "std"],
+        periods=1,
         missing_values="ignore"
     )
     

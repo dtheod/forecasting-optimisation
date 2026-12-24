@@ -24,6 +24,7 @@ dependencies = [
     "mlflow>=3.9.0",
     "scikit-learn>=1.8.0",
     "gluonts>=0.14.0",
+    "pulp>=2.8.0",
     "torch>=2.0.0",
     "lightning>=2.0.0",
     "kaleido>=0.2.1",

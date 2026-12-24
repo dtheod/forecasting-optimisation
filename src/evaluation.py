@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from gluonts.model.predictor import Predictor
 from gluonts.evaluation import make_evaluation_predictions
-from forecasting import build_listdataset
+from forecasting import build_listdataset, get_feature_configuration
 
 def visualize_forecasts(features: pd.DataFrame, 
                         config,
@@ -41,26 +41,18 @@ def visualize_forecasts(features: pd.DataFrame,
     timestamp_col = "date"
     item_id_col = "series_id"
     
-    # Extract feature columns logic (duplicated from forecasting.py, ideally refactor to common config)
-    feat_dynamic_real_cols = [
-        "sell_price", "promo_flag", "price_multiplier",
-        "stockout_flag", "holiday_flag", "temp_index",
-        "month_sin", "month_cos", "woy_sin", "woy_cos",
-        "units_sold_lag_1", "units_sold_lag_4", "units_sold_lag_12",
-        "units_sold_window_4_mean", "units_sold_window_4_std",
-        "units_sold_window_12_mean", "units_sold_window_12_std"
-    ]
-    feat_dynamic_real_cols = [c for c in feat_dynamic_real_cols if c in df.columns]
-    
-    feat_static_cat_cols = []
     if "supplier_id" in df.columns:
-         # Ensure transform matches training
+        if str(df["supplier_id"].dtype) == "category":
+            df["supplier_id"] = df["supplier_id"].astype(str)
         df["supplier_id"] = pd.to_numeric(df["supplier_id"], errors="coerce").fillna(0).astype(int)
         df.loc[df["supplier_id"] < 0, "supplier_id"] = 0
-        feat_static_cat_cols = ["supplier_id"]
 
-    feat_static_real_cols = ["lead_time_weeks", "moq", "unit_cost", "spoilage_rate_per_week", "max_weekly_supply_units"]
-    feat_static_real_cols = [c for c in feat_static_real_cols if c in df.columns]
+    (
+        feat_dynamic_real_cols,
+        feat_static_cat_cols,
+        feat_static_real_cols,
+        _cardinality,
+    ) = get_feature_configuration.fn(df)
     
     # Build dataset for plotting (full series)
     test_ds = build_listdataset.fn( # Accessing the underlying function of the Prefect task
