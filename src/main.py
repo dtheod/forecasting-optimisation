@@ -89,7 +89,10 @@ def training_evaluation_pipeline(config: DictConfig) -> Tuple[pd.DataFrame, Dict
             forecasts_path = "outputs/forecasts.csv"
             forecast_df = pd.read_csv(forecasts_path)
             
-            optimizer = InventoryOptimizer(forecast_df, features)
+            planning_demand = config.get("optimization", {}).get("planning_demand", "mean")
+            optimizer = InventoryOptimizer(
+                forecast_df, features, planning_demand=planning_demand
+            )
             optimization_results = optimizer.optimize_all(horizon_weeks=config.model.horizon)
             
             if not optimization_results.empty:

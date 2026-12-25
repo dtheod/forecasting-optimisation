@@ -30,3 +30,8 @@ model:
 tuning:
   enabled: true
   n_trials: 10
+
+optimization:
+  enabled: true
+  # mean keeps the historical MILP plan. Other modes: critical_ratio, p75, p90.
+  planning_demand: mean

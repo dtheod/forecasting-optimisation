@@ -9,6 +9,7 @@ from omegaconf import OmegaConf
 from baselines import baseline_forecast_frame
 from inventory_scoring import score_forecast_inventory_cost
 from metrics import mean_pinball_loss, wape
+from planning_demand import PLANNING_DEMAND_MODES
 
 
 def rolling_origins(dates, horizon: int, n_origins: int, min_history: int):
@@ -50,9 +51,14 @@ def evaluate_forecast_frame(
     forecast_df: pd.DataFrame,
     features: pd.DataFrame,
     horizon: int,
+    planning_demand: str = "mean",
 ) -> dict[str, float]:
     metrics = score_forecast_frame(forecast_df)
-    metrics.update(score_forecast_inventory_cost(forecast_df, features, horizon))
+    metrics.update(
+        score_forecast_inventory_cost(
+            forecast_df, features, horizon, planning_demand=planning_demand
+        )
+    )
     return metrics
 
 
@@ -95,6 +101,7 @@ def summarize_folds(folds: pd.DataFrame) -> pd.DataFrame:
             "stockout_cost",
             "purchase_cost",
             "spoilage_cost",
+            "lost_units",
         ]
         if c in folds.columns
     ]
@@ -105,6 +112,63 @@ def summarize_folds(folds: pd.DataFrame) -> pd.DataFrame:
         .reset_index(drop=True)
     )
     return summary
+
+
+def score_forecasts_by_planning_demand(
+    forecasts: pd.DataFrame,
+    features: pd.DataFrame,
+    horizon: int,
+    planning_modes: tuple[str, ...] = PLANNING_DEMAND_MODES,
+) -> pd.DataFrame:
+    """Score the same origin forecasts under each MILP planning-demand mode."""
+    if forecasts.empty:
+        return pd.DataFrame()
+    rows = []
+    grouped = forecasts.groupby(["method", "origin_date"], sort=False)
+    for (method, origin), group in grouped:
+        accuracy = score_forecast_frame(group)
+        for mode in planning_modes:
+            scored = dict(accuracy)
+            scored.update(
+                score_forecast_inventory_cost(
+                    group, features, horizon, planning_demand=mode
+                )
+            )
+            scored.update(
+                {
+                    "method": method,
+                    "origin_date": origin,
+                    "planning_demand": mode,
+                    "n_rows": len(group),
+                }
+            )
+            rows.append(scored)
+    return pd.DataFrame(rows)
+
+
+def summarize_planning_folds(folds: pd.DataFrame) -> pd.DataFrame:
+    if folds.empty:
+        return folds
+    metric_cols = [
+        c
+        for c in [
+            "wape",
+            "pinball_loss",
+            "total_inventory_cost",
+            "holding_cost",
+            "stockout_cost",
+            "purchase_cost",
+            "spoilage_cost",
+            "lost_units",
+        ]
+        if c in folds.columns
+    ]
+    return (
+        folds.groupby(["method", "planning_demand"], as_index=False)[metric_cols]
+        .mean()
+        .sort_values(["method", "planning_demand"])
+        .reset_index(drop=True)
+    )
 
 
 def _deepar_forecast_frame(
