@@ -2,13 +2,31 @@ from pulp import *
 import pandas as pd
 import numpy as np
 
+from planning_demand import (
+    PLANNING_DEMAND_MODES,
+    resolve_planning_demand,
+    safety_stock_level,
+    stockout_penalty,
+)
+
 class InventoryOptimizer:
-    def __init__(self, forecast_df, features_df):
+    def __init__(self, forecast_df, features_df, planning_demand="mean"):
         """
         Initialize the optimizer with forecast data and feature data (containing constraints).
+
+        ``planning_demand`` selects the demand the MILP covers:
+        ``mean`` (default, unchanged historical behavior), ``critical_ratio``,
+        ``p75``, or ``p90``.
         """
+        if planning_demand not in PLANNING_DEMAND_MODES:
+            raise ValueError(
+                f"Unknown planning demand mode {planning_demand!r}. "
+                f"Expected one of {PLANNING_DEMAND_MODES}."
+            )
         self.forecast_df = forecast_df
         self.features_df = features_df
+        self.planning_demand = planning_demand
+        self.last_status = None
         
     def _prepare_data(self, store_id):
         """
@@ -48,6 +66,8 @@ class InventoryOptimizer:
         data["holding_cost_per_unit_week"] = data["holding_cost_per_unit_week"].fillna(0)
         data["sell_price"] = data["sell_price"].fillna(0) # Ensure price is not NaN
         
+        # Unused leftover from an earlier draft. The optimizer objective does
+        # not read this column; see stockout_penalty() for the rule in force.
         data["stockout_penalty"] = data["sell_price"] * 0.5 
         # Fallback if price was 0 or missing
         data["stockout_penalty"] = data["stockout_penalty"].fillna(0)
@@ -71,6 +91,9 @@ class InventoryOptimizer:
         # Ensure forecasts are valid numbers
         if "mean_prediction" in data.columns:
              data["mean_prediction"] = data["mean_prediction"].fillna(0)
+        for quantile_col in ("p10", "p50", "p90"):
+            if quantile_col in data.columns:
+                data[quantile_col] = data[quantile_col].fillna(0)
              
         # Check for any remaining NaNs in utilized columns and warn/fill
         cols_to_check = ["mean_prediction", "unit_cost", "holding_cost_per_unit_week", "stockout_penalty", "spoilage_rate_per_week", "on_hand_start"]
@@ -129,7 +152,8 @@ class InventoryOptimizer:
             for t_idx, date in enumerate(dates):
                 # Parameters
                 p = params[item][date]
-                forecast = p.get("mean_prediction", 0) # Use mean forecast
+                mean_forecast = p.get("mean_prediction", 0) # Historical planning demand
+                forecast = resolve_planning_demand(p, self.planning_demand)
                 lead_time = int(p.get("lead_time_weeks", 0))
                 moq = p.get("moq", 1)
                 pack_size = p.get("case_pack", 1)
@@ -138,13 +162,10 @@ class InventoryOptimizer:
                 unit_cost = p.get("unit_cost", 10.0) # Default 10 if missing
                 holding_cost = p.get("holding_cost_per_unit_week", 1.0)
                 
-                # Stockout Penalty
-                # If sell_price is missing (0), use a high default relative to cost
+                # Stockout Penalty actually used by the objective.
+                # _prepare_data writes sell_price * 0.5 into an unused column.
                 price = p.get("sell_price", 0)
-                if price <= 0:
-                    stockout_cost = unit_cost * 2 # Default penalty: 2x cost involved
-                else:
-                    stockout_cost = price * 1.5 # Penalty: 1.5x Price (Lost margin + goodwill)
+                stockout_cost = stockout_penalty(price, unit_cost)
                 
                 spoilage_rate = p.get("spoilage_rate_per_week", 0)
                 
@@ -205,7 +226,9 @@ class InventoryOptimizer:
                 # Or simple minimum level.
                 # Let's use 50% of current week's demand as proxy for variability coverage
                 # (Ideally use forecast variance, but mean is available)
-                safety_stock = forecast * 0.5
+                # Keep this floor on the mean even when planning demand is a
+                # higher quantile, so the 50% buffer is not scaled twice.
+                safety_stock = safety_stock_level(mean_forecast, self.planning_demand)
                 prob += inv >= safety_stock
                 
                 # --- Objective ---
@@ -240,7 +263,8 @@ class InventoryOptimizer:
         
         # Solve
         prob.solve(PULP_CBC_CMD(msg=False))
-        print(f"Status: {LpStatus[prob.status]}")
+        self.last_status = LpStatus[prob.status]
+        print(f"Status: {self.last_status}")
         
         # Extract Results
         results = []
@@ -253,7 +277,11 @@ class InventoryOptimizer:
                     "order_units": value(vars_X[(item, t_idx)]),
                     "projected_inventory": value(vars_I[(item, t_idx)]),
                     "lost_sales": value(vars_L[(item, t_idx)]),
-                    "forecast_mean": params[item][date].get("mean_prediction", 0)
+                    "forecast_mean": params[item][date].get("mean_prediction", 0),
+                    "planning_demand": resolve_planning_demand(
+                        params[item][date], self.planning_demand
+                    ),
+                    "planning_demand_mode": self.planning_demand,
                 }
                 results.append(res)
                 

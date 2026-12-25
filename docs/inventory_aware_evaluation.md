@@ -65,5 +65,5 @@ On this synthetic panel the leaky DeepAR looks slightly more accurate than the f
 - The comparison DeepAR is a small CPU model (1 layer, hidden size 16, 8 epochs) used only to make the leaky-vs-fixed contrast runnable.
 - DeepAR torch cannot ingest past-only dynamic covariates; those signals are omitted rather than recursively imputed over the horizon.
 - `temp_index` is treated as unknown at the origin because the repository does not document it as a planned or published forecast.
-- The MILP still plans against the mean forecast and a 50% safety-stock rule; realized cost is computed afterwards from actual demand.
+- The MILP still defaults to the mean forecast and a 50% safety-stock rule; realized cost is computed afterwards from actual demand. Configurable newsvendor / quantile planning demand is documented in `docs/newsvendor_planning_demand.md`.
 - Synthetic demand is a stand-in for missing retail data, not a substitute for a real backtest.

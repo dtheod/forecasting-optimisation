@@ -237,3 +237,14 @@ uv run python src/run_comparison.py --skip-deepar
 ```
 
 Results are written to `outputs/comparison_results.json`. If `data/` is empty, the script states that metrics are synthetic and does not invent real-data numbers.
+
+### Newsvendor planning demand
+
+The MILP still defaults to the mean forecast. Planning demand can be set to the newsvendor critical-ratio quantile `Cu/(Cu+Co)`, or to interpolated `p75` / `p90`, following the single-echelon newsvendor idea in the [Stockpyl tutorial](https://stockpyl.readthedocs.io/en/latest/tutorial/tutorial_seio.html).
+
+```bash
+# Same rolling-origin forecasts, four planning-demand modes
+uv run python src/run_comparison.py --skip-deepar --planning-demand-comparison
+```
+
+The stockout penalty in force is `1.5 * sell_price` (or `2 * unit_cost` if price is missing). Quantile modes keep the safety-stock floor at `0.5 * mean` so the 50% leftover rule is not scaled on top of an already higher demand quantile. Details: `docs/newsvendor_planning_demand.md`.

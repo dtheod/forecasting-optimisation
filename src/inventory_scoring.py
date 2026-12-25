@@ -6,13 +6,7 @@ import numpy as np
 import pandas as pd
 
 from optimization import InventoryOptimizer
-
-
-def stockout_penalty(sell_price: float, unit_cost: float) -> float:
-    """Match ``InventoryOptimizer.optimize_store`` stockout cost logic."""
-    if sell_price <= 0:
-        return float(unit_cost) * 2.0
-    return float(sell_price) * 1.5
+from planning_demand import stockout_penalty
 
 
 def realized_inventory_cost(
@@ -105,6 +99,7 @@ def plan_orders_with_milp(
     forecast_df: pd.DataFrame,
     features: pd.DataFrame,
     horizon_weeks: int,
+    planning_demand: str = "mean",
 ) -> pd.DataFrame:
     """Solve the repository MILP for every store using the supplied forecasts."""
     forecast_df = forecast_df.copy()
@@ -118,7 +113,9 @@ def plan_orders_with_milp(
             "Forecast dates do not align with feature calendar dates: "
             f"{sorted(missing)[:5]}"
         )
-    optimizer = InventoryOptimizer(forecast_df, features)
+    optimizer = InventoryOptimizer(
+        forecast_df, features, planning_demand=planning_demand
+    )
     return optimizer.optimize_all(horizon_weeks=horizon_weeks)
 
 
@@ -126,9 +123,12 @@ def score_forecast_inventory_cost(
     forecast_df: pd.DataFrame,
     features: pd.DataFrame,
     horizon_weeks: int,
+    planning_demand: str = "mean",
 ) -> dict[str, float]:
     """Plan with the MILP on the forecast, then score realized inventory cost."""
-    orders = plan_orders_with_milp(forecast_df, features, horizon_weeks)
+    orders = plan_orders_with_milp(
+        forecast_df, features, horizon_weeks, planning_demand=planning_demand
+    )
     if orders.empty:
         return {
             "purchase_cost": np.nan,

@@ -1,6 +1,13 @@
 import pandas as pd
 
-from backtest import rolling_origins, run_baseline_backtest, score_forecast_frame, summarize_folds
+from backtest import (
+    rolling_origins,
+    run_baseline_backtest,
+    score_forecast_frame,
+    score_forecasts_by_planning_demand,
+    summarize_folds,
+    summarize_planning_folds,
+)
 from feature_engineering import prepare_data_for_training
 from metrics import mean_pinball_loss, pinball_loss, wape
 from synthetic_data import generate_synthetic_retail_panel
@@ -45,3 +52,29 @@ def test_baseline_rolling_origin_backtest_returns_accuracy_and_cost():
     assert len(summary) == 2
     scored = score_forecast_frame(forecasts[forecasts["method"] == "moving_average"])
     assert scored["wape"] >= 0
+
+
+def test_same_forecasts_can_be_rescored_under_planning_demand_modes():
+    processed = generate_synthetic_retail_panel(n_stores=1, n_skus=1, n_weeks=36, seed=3)
+    features = prepare_data_for_training.fn(processed)
+    features["date"] = pd.to_datetime(features["date"])
+    _, forecasts = run_baseline_backtest(
+        features,
+        horizon=4,
+        n_origins=1,
+        min_history=20,
+        methods=("moving_average",),
+    )
+    planning_folds = score_forecasts_by_planning_demand(
+        forecasts, features, horizon=4
+    )
+    assert set(planning_folds["planning_demand"]) == {
+        "mean",
+        "critical_ratio",
+        "p75",
+        "p90",
+    }
+    assert planning_folds["wape"].nunique() == 1
+    summary = summarize_planning_folds(planning_folds)
+    assert len(summary) == 4
+    assert summary["total_inventory_cost"].notna().all()

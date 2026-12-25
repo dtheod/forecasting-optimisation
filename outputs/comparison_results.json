@@ -12,7 +12,8 @@
       "holding_cost": 244.4,
       "stockout_cost": 27.0,
       "purchase_cost": 1277.3333333333333,
-      "spoilage_cost": 32.586666666666666
+      "spoilage_cost": 32.586666666666666,
+      "lost_units": 2.0
     },
     {
       "method": "deepar_leaky",
@@ -22,7 +23,8 @@
       "holding_cost": 205.14999999999998,
       "stockout_cost": 126.90000000000002,
       "purchase_cost": 1107.3333333333333,
-      "spoilage_cost": 27.353333333333335
+      "spoilage_cost": 27.353333333333335,
+      "lost_units": 10.0
     },
     {
       "method": "moving_average",
@@ -32,7 +34,8 @@
       "holding_cost": 228.94999999999996,
       "stockout_cost": 18.0,
       "purchase_cost": 1215.3333333333333,
-      "spoilage_cost": 30.52666666666666
+      "spoilage_cost": 30.52666666666666,
+      "lost_units": 1.3333333333333333
     },
     {
       "method": "seasonal_naive",
@@ -42,7 +45,8 @@
       "holding_cost": 217.69999999999996,
       "stockout_cost": 18.0,
       "purchase_cost": 1166.6666666666667,
-      "spoilage_cost": 29.02666666666667
+      "spoilage_cost": 29.02666666666667,
+      "lost_units": 1.3333333333333333
     }
   ],
   "folds": [
