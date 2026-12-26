@@ -2,39 +2,25 @@
 [project]
 name = "forecasting-optimisation"
 version = "0.1.0"
-description = ""
+description = "Learning inventory optimisation with a differentiable simulator (HDPO)"
 authors = [
     { name = "Danis Theodoulou" }
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "hydra-core>=1.3.2",
-    "fastapi>=0.109.0",
-    "uvicorn>=0.27.0",
-    "pydantic>=2.6.0",
+    "numpy>=2.0",
     "pandas==2.3.3",
-    "ipykernel>=7.1.0",
-    "lightgbm>=4.6.0",
-    "skforecast>=0.19.1",
-    "nbformat>=5.7.0",
-    "feature-engine>=1.9.3",
-    "statsmodels>=0.14.6",
-    "plotly>=6.5.2",
-    "prefect>=3.6.13",
-    "mlflow>=3.9.0",
-    "scikit-learn>=1.8.0",
-    "gluonts>=0.14.0",
     "torch>=2.0.0",
-    "lightning>=2.0.0",
-    "kaleido>=0.2.1",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pdoc3>=0.11.6",
     "pytest>=8.3.5",
-    "pre-commit>=4.2.0"
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
 
 
 [tool.ruff]
